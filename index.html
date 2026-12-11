@@ -28,14 +28,16 @@
     padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 
   /* Encabezado */
-  .cab{ display:flex; align-items:center; gap:12px; }
+  .cab{ display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap; }
   .cab img{ width:44px; height:44px; border-radius:50%; background:#fff; border:2px solid #fff; object-fit:cover; flex:none; }
-  .marca b{ display:block; font-size:15px; letter-spacing:0.16em; text-transform:uppercase; }
-  .marca{ min-width:0; }
+  .marca b{ display:block; font-size:15px; letter-spacing:0.16em; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .marca{ min-width:0; flex:1; }
   .marca small{ display:block; font-size:13px; opacity:0.75; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .motivo{ font-size:13px; opacity:0.85; padding:0 0 8px; line-height:1.35; }
-  .pill{ margin-left:auto; display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.35);
+  .pill{ display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.35);
     background:rgba(255,255,255,0.08); color:#fff; font:700 13px 'Fira Sans', Arial, sans-serif; letter-spacing:0.04em; cursor:pointer; white-space:nowrap; flex:none; }
+  /* Celular: el letrero de conexión baja a su propio renglón para que el engrane no se salga de la pantalla */
+  @media (max-width:560px){ .pill{ order:3; flex:1 1 100%; justify-content:center; } }
   .pill .punto{ width:10px; height:10px; border-radius:50%; background:#6ad19a; flex:none; }
   .pill.sin .punto{ background:var(--ambar); }
   .pill.mal .punto{ background:#ff7b8c; }
@@ -223,6 +225,6 @@
   </div>
 </div>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
