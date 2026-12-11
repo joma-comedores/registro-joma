@@ -1,0 +1,17 @@
+{
+  "name": "Registro JOMA",
+  "short_name": "Registro JOMA",
+  "description": "Registro de asistencia de JOMA Comedores. Sigue marcando sin internet.",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1013",
+  "theme_color": "#7A2535",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
