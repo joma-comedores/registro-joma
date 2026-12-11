@@ -16,15 +16,16 @@ En el panel el turno extra queda marcado «Extra» y por revisar (no cuenta reta
 
 ## Poner un aparato
 1. Panel ▸ Personal ▸ **Registro sin conexión** ▸ nombre del aparato (y su lugar) ▸ **Agregar aparato**. Da un enlace que se ve UNA sola vez.
-2. Abrir ese enlace en la tablet **con internet**. Baja sola la lista del personal (de EMPLEADOS) y pide **crear el PIN del encargado** (4 a 6 números, dos veces; no se puede saltar).
+2. Abrir ese enlace en la tablet **con internet**. Baja sola la lista del personal (de EMPLEADOS). El PIN del encargado se pone en el panel al agregar el aparato.
 3. «Agregar a la pantalla de inicio / Instalar app». Listo: puede apagarse el wifi.
 
 ## Ajustes con PIN (engrane arriba a la derecha)
-- Con el PIN: ver la lista del personal con sus números (buscar por número o nombre, y qué hizo hoy cada quien), **Actualizar la lista**, **Cambiar PIN** y **Cambiar clave del aparato**. Se cierra solo a los 3 minutos sin tocarlo.
-- Abrir un enlace con otra clave también pide el PIN. 5 PIN equivocados = 5 minutos de espera.
+- El PIN del encargado lo pone el administrador en el panel (Personal ▸ Registro sin conexión: al agregar el aparato, o «Cambiar PIN»).
+- El PIN **solo lo conoce el servidor**: la tablet lo manda (`accion: 'pin'`) y el servidor dice si es correcto. En la tablet no se guarda nada del PIN. Por eso **los ajustes piden internet**; marcar no.
+- Con el PIN: ver la lista del personal con sus números (buscar por número o nombre, y qué hizo hoy cada quien), **Actualizar la lista** y **Cambiar clave del aparato**. Se cierra solo a los 3 minutos sin tocarlo.
+- Abrir un enlace con otra clave también pide el PIN (si la clave vieja ya fue quitada en el panel, se acepta sola).
+- 5 PIN equivocados = 10 minutos de espera (lo cuenta el servidor, por aparato). Cambiar el PIN en el panel quita la espera.
 - Mientras los ajustes están abiertos, el lector de gafetes no marca.
-- En el aparato solo se guarda la huella del PIN (SHA-256 con sal), no el PIN.
-- **PIN olvidado:** en el panel quitar el aparato y agregar otro; al abrir su enlace nuevo en la tablet, como la clave vieja ya no vale, se acepta sin PIN y pide crear uno nuevo.
 
 ## Archivos
 `index.html`, `app.js`, `sw.js` (guarda la app para abrir sin internet), `manifest.webmanifest`, iconos y `logo.jpg`. `probar-local.js` es el servidor falso para probar en la computadora y **no se sube**.

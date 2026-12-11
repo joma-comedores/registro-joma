@@ -24,8 +24,7 @@
 
   // ---------- Lo guardado en el aparato ----------
   function vacio() {
-    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0,
-      pin: null, pinFallos: 0, pinBloqueoHasta: 0 };   // pin = { sal, h }: solo la huella SHA-256, nunca el PIN
+    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0 };
   }
   function leer() {
     try {
@@ -527,88 +526,57 @@
 
   // ---------- PIN del encargado ----------
   /* Protege los ajustes: ver la lista del personal, actualizarla y cambiar la clave del aparato.
-     Se crea al conectar el aparato. Se guarda solo su huella (SHA-256 con sal). Si nadie lo recuerda:
-     en el panel se quita el aparato y se agrega otro; al abrir el enlace nuevo aquí, la clave vieja ya no vale
-     y se acepta la nueva sin PIN (y se pide crear otro). */
-  var PIN_INTENTOS = 5, PIN_BLOQUEO_MS = 5 * 60000, AJUSTES_INACTIVO_MS = 3 * 60000;
-  var TEXTO_OLVIDO = 'Si nadie recuerda el PIN: en el panel quita este aparato y agrega otro, y abre aquí su enlace nuevo.';
-  function hexDe(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
-  function huellaPin(sal, pin) {
-    var texto = sal + ':' + pin;
-    if (window.crypto && crypto.subtle && window.TextEncoder) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)).then(hexDe);
-    var h = 5381;   // navegador muy viejo, sin crypto.subtle
-    for (var i = 0; i < 2000; i++) for (var j = 0; j < texto.length; j++) h = ((h * 33) ^ texto.charCodeAt(j)) >>> 0;
-    return Promise.resolve('d' + h.toString(16));
-  }
-  function salNueva() {
-    var a = new Uint8Array(12);
-    try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
-    return hexDe(a.buffer);
-  }
-  var pinModo = '', pinListo = null;
-  // modo 'crear' (se escribe dos veces) o 'entrar'. alListo corre cuando el PIN queda bien.
-  function pedirPin(modo, texto, alListo, cancelable) {
-    var crear = modo === 'crear';
-    pinModo = modo; pinListo = alListo;
-    $('pinTitulo').textContent = crear ? 'Crea el PIN del encargado' : 'PIN del encargado';
+     El PIN lo pone el administrador en el panel (Personal ▸ Registro sin conexión) y SOLO lo conoce el servidor:
+     aquí se escribe, se manda (accion=pin) y el servidor dice si es correcto. En el aparato no se guarda nada del PIN.
+     Por eso los ajustes piden internet (marcar no). El servidor cuenta los intentos: 5 equivocados = 10 minutos de espera. */
+  var AJUSTES_INACTIVO_MS = 3 * 60000;
+  var TEXTO_OLVIDO = 'Si nadie lo recuerda, cámbialo en el panel (Personal ▸ Registro sin conexión ▸ Cambiar PIN).';
+  var pinListo = null;
+  function pedirPin(texto, alListo) {
+    pinListo = alListo;
     $('pinTexto').textContent = texto;
-    $('pin').value = ''; $('pin2').value = '';
-    $('pin2').hidden = !crear; $('pin2Etq').hidden = !crear;
-    $('btnPin').textContent = crear ? 'Guardar PIN' : 'Entrar';
-    $('btnPinCancelar').hidden = !cancelable;
+    $('pin').value = '';
     $('errorPin').textContent = '';
+    $('btnPin').disabled = false;
     $('pinPantalla').hidden = false;
     setTimeout(function () { $('pin').focus(); }, 50);
   }
-  function cerrarPin() { $('pinPantalla').hidden = true; pinModo = ''; pinListo = null; devolverFoco(); }
+  function cerrarPin() { $('pinPantalla').hidden = true; $('pin').value = ''; pinListo = null; devolverFoco(); }
   $('formPin').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var pin = $('pin').value, listo = pinListo;
-    if (pinModo === 'crear') {
-      if (!/^\d{4,6}$/.test(pin)) { $('errorPin').textContent = 'El PIN lleva de 4 a 6 números.'; return; }
-      if (pin !== $('pin2').value) { $('errorPin').textContent = 'Los dos PIN no son iguales. Escríbelo otra vez.'; $('pin2').value = ''; $('pin2').focus(); return; }
-      var sal = salNueva();
-      huellaPin(sal, pin).then(function (h) {
-        S.pin = { sal: sal, h: h }; S.pinFallos = 0; S.pinBloqueoHasta = 0;
-        guardar(); cerrarPin();
-        if (listo) listo();
-      });
-      return;
-    }
-    var falta = (S.pinBloqueoHasta || 0) - Date.now();
-    if (falta > 0) { $('errorPin').textContent = 'Demasiados intentos. Espera ' + Math.ceil(falta / 60000) + ' min.'; return; }
-    if (!S.pin) { cerrarPin(); if (listo) listo(); return; }
-    huellaPin(S.pin.sal, pin).then(function (h) {
-      if (h === S.pin.h) { S.pinFallos = 0; guardar(); cerrarPin(); if (listo) listo(); return; }
-      S.pinFallos = (S.pinFallos || 0) + 1;
-      if (S.pinFallos >= PIN_INTENTOS) {
-        S.pinFallos = 0; S.pinBloqueoHasta = Date.now() + PIN_BLOQUEO_MS;
-        $('errorPin').textContent = 'PIN equivocado ' + PIN_INTENTOS + ' veces. Espera 5 minutos.';
-      } else $('errorPin').textContent = 'PIN equivocado. Te quedan ' + (PIN_INTENTOS - S.pinFallos) + ' intentos.';
-      guardar();
-      $('pin').value = ''; $('pin').focus();
+    var pin = $('pin').value, listo = pinListo, boton = $('btnPin'), error = $('errorPin');
+    if (!/^\d{4,6}$/.test(pin)) { error.textContent = 'El PIN lleva de 4 a 6 números.'; return; }
+    boton.disabled = true;
+    error.textContent = 'Revisando…';
+    llamar({ accion: 'pin', pin: pin }).then(function (r) {
+      boton.disabled = false;
+      $('pin').value = '';
+      if (r && r.noAutorizado) { noAutorizado = true; pintar(); error.textContent = 'Este aparato ya no tiene permiso. Pide una clave nueva en el panel.'; return; }
+      if (!r || !r.ok) { error.textContent = (r && r.error) || 'No se pudo revisar el PIN. Intenta de nuevo.'; return; }
+      if (r.valido) { cerrarPin(); if (listo) listo(); return; }
+      if (r.sinPin) error.textContent = 'Este aparato aún no tiene PIN. Ponlo en el panel (Personal ▸ Registro sin conexión ▸ Poner PIN).';
+      else if (r.bloqueadoMin) error.textContent = 'Demasiados intentos. Espera ' + r.bloqueadoMin + ' min.';
+      else error.textContent = 'PIN equivocado.' + (r.quedan ? ' Te quedan ' + r.quedan + (r.quedan === 1 ? ' intento.' : ' intentos.') : '');
+      $('pin').focus();
+    }).catch(function () {
+      boton.disabled = false;
+      error.textContent = 'Para entrar a los ajustes hace falta internet (el PIN se revisa en el panel). Marcar sí funciona sin internet.';
     });
   });
   $('btnPinCancelar').addEventListener('click', cerrarPin);
-  ['pin', 'pin2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); }); });
+  $('pin').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
 
-  // Tras cada sincronización: pedir el PIN si aún no hay, y atender un enlace nuevo que llegó mientras había PIN
+  // Tras cada sincronización: atender un enlace con otra clave que llegó mientras había PIN
   var claveEnEspera = '';
   function despuesDeSincronizar() {
     if (claveEnEspera && noAutorizado) {
-      // La clave de este aparato ya fue quitada en el panel: se acepta la nueva sin PIN (así se recupera un PIN olvidado)
+      // La clave de este aparato ya fue quitada en el panel: se acepta la nueva sin PIN (el aparato viejo ya no existe)
       var nueva = claveEnEspera;
       claveEnEspera = '';
-      S.pin = null; S.pinFallos = 0; S.pinBloqueoHasta = 0;
       if (!$('pinPantalla').hidden) cerrarPin();
       S.clave = nueva; S.lista = null; S.listaMs = 0; noAutorizado = false;
       guardar();
       sincronizar(true);
-      return;
-    }
-    if (S.clave && S.lista && !S.pin && !noAutorizado && !overlayAbierto()) {
-      var n = (S.lista.personas || []).length;
-      pedirPin('crear', 'El aparato quedó conectado y bajó la lista del personal (' + n + (n === 1 ? ' persona' : ' personas') + '). Ahora crea el PIN del encargado: se pedirá para ver la lista, actualizarla o cambiar la clave.', null, false);
     }
   }
 
@@ -673,20 +641,14 @@
       pintarAjustes();
     });
   });
-  $('btnCambiarPin').addEventListener('click', function () {
-    pedirPin('crear', 'Escribe el PIN nuevo. El anterior deja de servir.', function () {
-      $('ajEstado').className = 'estado-aj ok'; $('ajEstado').textContent = 'PIN cambiado.';
-    }, true);
-  });
   $('btnCambiarClave').addEventListener('click', function () { cerrarAjustes(); mostrarConfig(true, true); });
   $('btnAjustes').addEventListener('click', function () {
     if (!S.clave) return mostrarConfig(true);
-    if (!S.pin) return pedirPin('crear', 'Este aparato todavía no tiene PIN. Crea uno: se pedirá para ver la lista del personal o cambiar algo.', abrirAjustes, true);
-    pedirPin('entrar', 'Escribe el PIN para ver la lista del personal y los ajustes. ' + TEXTO_OLVIDO, abrirAjustes, true);
+    pedirPin('Escribe el PIN para ver la lista del personal y los ajustes. ' + TEXTO_OLVIDO, abrirAjustes);
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape') return;
-    if (!$('pinPantalla').hidden && !$('btnPinCancelar').hidden) cerrarPin();
+    if (!$('pinPantalla').hidden) cerrarPin();
     else if (!$('ajustes').hidden) cerrarAjustes();
   });
 
@@ -709,7 +671,7 @@
   if (enlace) {
     // El enlace del panel trae la clave en #k=...: se guarda y se quita de la dirección
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* se queda en la dirección */ }
-    if (S.clave && S.pin && enlace !== S.clave) {
+    if (S.clave && enlace !== S.clave) {
       claveEnEspera = enlace;   // con PIN puesto, cambiar la clave pide el PIN (o se acepta sola si la vieja ya fue quitada)
     } else if (enlace !== S.clave) {
       S.clave = enlace; S.lista = null; S.listaMs = 0; S.cola = S.cola || [];
@@ -734,14 +696,14 @@
     sincronizar(true);
     devolverFoco();
     if (claveEnEspera) {
-      pedirPin('entrar', 'Se abrió un enlace con otra clave para este aparato. Escribe el PIN para cambiarla. ' + TEXTO_OLVIDO, function () {
+      pedirPin('Se abrió un enlace con otra clave para este aparato. Escribe el PIN para cambiarla. ' + TEXTO_OLVIDO, function () {
         var nueva = claveEnEspera;
         claveEnEspera = '';
         if (!nueva) return;
         mostrarConfig(true, true);
         $('clave').value = nueva;
         conectar(nueva);
-      }, true);
+      });
     }
   }
   // Cada 30 s: si hay algo por enviar o la lista está vieja, se intenta (con internet va solo; sin internet falla en silencio)

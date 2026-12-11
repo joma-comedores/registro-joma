@@ -197,8 +197,6 @@
     <p id="pinTexto"></p>
     <label class="etq" for="pin" id="pinEtq">PIN (4 a 6 números)</label>
     <input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
-    <label class="etq" for="pin2" id="pin2Etq" hidden>Escríbelo otra vez</label>
-    <input type="password" id="pin2" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" hidden>
     <div class="error" id="errorPin" role="alert"></div>
     <button type="submit" class="btn btn-vino" id="btnPin">Entrar</button>
     <button type="button" class="linkosc" id="btnPinCancelar">Cancelar</button>
@@ -219,12 +217,11 @@
     <input type="search" id="buscarPersona" autocomplete="off" spellcheck="false">
     <div id="listaPersonal"></div>
     <div class="acciones-aj">
-      <button type="button" class="btn btn-gris" id="btnCambiarPin">Cambiar PIN</button>
       <button type="button" class="btn btn-gris" id="btnCambiarClave">Cambiar clave del aparato</button>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
