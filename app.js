@@ -18,6 +18,7 @@
   var LOTE = 40;                   // marcas por envío (el servidor acepta hasta 40)
   var ESPERA_RED_MS = 20000;
   var LISTA_VIEJA_MS = 6 * 3600000;
+  var VERSION_APP = 'v6';
   var DESVIO_AVISO_MIN = 3;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -102,10 +103,25 @@
   var enLinea = true;
   var noAutorizado = false;
 
+  // Batería (solo Android con Chrome la deja leer) y tipo de red: se mandan al panel en cada contacto
+  var bateria = null;
+  try { if (navigator.getBattery) navigator.getBattery().then(function (b) { bateria = b; }).catch(function () {}); } catch (e) { bateria = null; }
+  function estadoAparato() {
+    var red = navigator.connection && navigator.connection.type ? String(navigator.connection.type) : '';
+    return {
+      bateria: bateria ? Math.round(bateria.level * 100) : null,
+      cargando: bateria ? !!bateria.charging : null,
+      pendientes: S.cola.length,
+      red: red,
+      version: VERSION_APP
+    };
+  }
+
   function llamar(cuerpo) {
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     var tiempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, ESPERA_RED_MS);
     cuerpo.clave = S.clave;
+    cuerpo.estado = estadoAparato();
     return fetch(SERVIDOR, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // sin preparativos (CORS) de por medio
