@@ -18,14 +18,14 @@
   var LOTE = 40;                   // marcas por envío (el servidor acepta hasta 40)
   var ESPERA_RED_MS = 20000;
   var LISTA_VIEJA_MS = 6 * 3600000;
-  var VERSION_APP = 'v7';
+  var VERSION_APP = 'v8';
   var DESVIO_AVISO_MIN = 3;
 
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- Lo guardado en el aparato ----------
   function vacio() {
-    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0 };
+    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0, sinAdornos: false };
   }
   function leer() {
     try {
@@ -273,7 +273,120 @@
     return f;
   }
 
+  // ---------- Temporada (Navidad, Halloween…) ----------
+  /* La manda el servidor con la lista (la misma que la página de registro) y se guarda: sigue sin internet.
+     Si es la automática trae sus fechas y se apaga sola al terminar. En los ajustes se pueden quitar los adornos de este aparato. */
+  var SIN_MOVIMIENTO = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var temaPuesto = null, temaAnimacion = 0;
+  function enRango(desde, hasta) {
+    if (!Array.isArray(desde) || !Array.isArray(hasta)) return true;
+    var hoy = new Date(), v = (hoy.getMonth() + 1) * 100 + hoy.getDate(), i = desde[0] * 100 + desde[1], f = hasta[0] * 100 + hasta[1];
+    return i <= f ? (v >= i && v <= f) : (v >= i || v <= f);
+  }
+  function temporadaVigente() {
+    var t = S.lista && S.lista.temporada;
+    if (!t || S.sinAdornos || !enRango(t.desde, t.hasta)) return null;
+    return t;
+  }
+  function primerNombre(nombre) {
+    var p = String(nombre || '').trim().split(/\s+/);   // en la lista van APELLIDO APELLIDO NOMBRE(S)
+    return bonito(p.length >= 3 ? p[2] : p[p.length - 1]);
+  }
+  function fraseTemporada(tipo, nombre) {
+    var t = temporadaVigente();
+    if (!t) return '';
+    var lista = tipo === 'salida' ? t.salida : t.entrada;
+    if (!lista || !lista.length) return '';
+    return String(lista[Math.floor(Math.random() * lista.length)]).replace(/\{nombre\}/gi, primerNombre(nombre));
+  }
+  function festejo(caja) {
+    var t = temporadaVigente();
+    if (!t || SIN_MOVIMIENTO) return;
+    var cosas = t.efecto === 'nieve' ? ['❄️', '❄️', '✨'].concat(t.emojis || []) : (t.emojis || []);
+    if (!cosas.length) return;
+    var capa = el('div', 'festejo');
+    capa.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 14; i++) {
+      var s = el('span', '', cosas[i % cosas.length]);
+      s.style.left = Math.round(Math.random() * 94) + '%';
+      s.style.animationDelay = (Math.random() * 0.9).toFixed(2) + 's';
+      s.style.animationDuration = (2.2 + Math.random() * 1.2).toFixed(2) + 's';
+      capa.appendChild(s);
+    }
+    caja.insertBefore(capa, caja.firstChild);
+  }
+  function ponerLuces(t) {
+    var caja = $('tempLuces');
+    var con = !!t && (t.decoracion === 'navidad' || t.decoracion === 'luces');
+    caja.hidden = !con;
+    document.body.classList.toggle('con-luces', con);
+    if (!con) { caja.textContent = ''; return; }
+    var colores = t.colores && t.colores.length ? t.colores : ['#E63946', '#2A9D8F', '#FFD36B', '#4D8DF7'];
+    var ancho = Math.max(320, window.innerWidth), paso = 40, tramo = paso * 4, svg = [];
+    var cable = 'M0,6';
+    for (var x = 0; x < ancho; x += tramo) cable += ' Q' + (x + tramo / 2) + ',22 ' + (x + tramo) + ',6';
+    svg.push('<path d="' + cable + '" fill="none" stroke="rgba(20,20,20,0.85)" stroke-width="2"/>');
+    for (var i = 0, xi = paso / 2; xi < ancho; i++, xi += paso) {
+      var u = (xi % tramo) / tramo, y = 6 + 32 * u * (1 - u);   // sobre la curva del cable
+      var c = colores[i % colores.length];
+      svg.push('<g class="foco' + (i % 2 ? ' b' : '') + '"><circle cx="' + xi + '" cy="' + (y + 9) + '" r="9" fill="' + c + '" opacity="0.28"/>' +
+        '<ellipse cx="' + xi + '" cy="' + (y + 9) + '" rx="4.5" ry="6.5" fill="' + c + '"/><rect x="' + (xi - 3) + '" y="' + (y - 1) + '" width="6" height="5" rx="1" fill="#2b2b2b"/></g>');
+    }
+    caja.innerHTML = '<svg viewBox="0 0 ' + ancho + ' 34" preserveAspectRatio="none">' + svg.join('') + '</svg>';
+  }
+  function ponerParticulas(t) {
+    var lienzo = $('tempCanvas');
+    cancelAnimationFrame(temaAnimacion);
+    var efecto = t ? t.efecto : 'ninguno';
+    var emojis = t && t.emojis ? t.emojis : [];
+    if (!t || SIN_MOVIMIENTO || efecto === 'ninguno' || (efecto !== 'nieve' && !emojis.length)) { lienzo.hidden = true; return; }
+    lienzo.hidden = false;
+    var ctx = lienzo.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0;
+    function medir() { W = window.innerWidth; H = window.innerHeight; lienzo.width = W * dpr; lienzo.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    medir();
+    var nieve = efecto === 'nieve';
+    var cuantas = ({ poca: nieve ? 34 : 10, normal: nieve ? 55 : 16, mucha: nieve ? 85 : 24 })[t.intensidad] || (nieve ? 55 : 16);
+    var p = [];
+    for (var i = 0; i < cuantas; i++) p.push({ x: Math.random() * W, y: Math.random() * H, r: nieve ? 1.2 + Math.random() * 2.6 : 16 + Math.random() * 10,
+      v: nieve ? 0.25 + Math.random() * 0.55 : 0.35 + Math.random() * 0.5, f: Math.random() * 6.28, a: nieve ? 0.35 + Math.random() * 0.5 : 0.55, e: emojis[i % (emojis.length || 1)] });
+    var antes = 0;
+    function cuadro(ms) {
+      temaAnimacion = requestAnimationFrame(cuadro);
+      if (document.hidden || ms - antes < 33) return;   // ~30 cuadros por segundo basta y cuida la batería
+      antes = ms;
+      if (lienzo.width !== Math.round(window.innerWidth * dpr)) medir();
+      ctx.clearRect(0, 0, W, H);
+      for (var j = 0; j < p.length; j++) {
+        var q = p[j];
+        q.y += q.v; q.f += 0.012; q.x += Math.sin(q.f) * 0.35;
+        if (q.y > H + 30) { q.y = -30; q.x = Math.random() * W; }
+        ctx.globalAlpha = q.a;
+        if (nieve) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill(); }
+        else { ctx.font = q.r + 'px serif'; ctx.fillText(q.e, q.x, q.y); }
+      }
+      ctx.globalAlpha = 1;
+    }
+    temaAnimacion = requestAnimationFrame(cuadro);
+  }
+  function aplicarTemporada() {
+    var t = temporadaVigente();
+    var llave = t ? JSON.stringify(t) : '';
+    $('btnAdornos').hidden = !(S.lista && S.lista.temporada);
+    $('btnAdornos').textContent = S.sinAdornos ? 'Poner adornos de temporada' : 'Quitar adornos de temporada';
+    if (llave === temaPuesto) return;
+    temaPuesto = llave;
+    $('tempIco').hidden = !(t && t.icono);
+    $('tempIco').textContent = t && t.icono ? t.icono : '';
+    $('tempEtq').hidden = !(t && t.etiqueta);
+    $('tempEtq').textContent = t && t.etiqueta ? t.etiqueta : '';
+    ponerLuces(t);
+    ponerParticulas(t);
+  }
+  var temporizadorLuces = null;
+  window.addEventListener('resize', function () { clearTimeout(temporizadorLuces); temporizadorLuces = setTimeout(function () { ponerLuces(temporadaVigente()); }, 250); });
+
   function pintar() {
+    aplicarTemporada();
     var pill = $('pill'), txt = $('pillTexto');
     var pend = S.cola.length;
     pill.className = 'pill' + (noAutorizado ? ' mal' : (enLinea ? '' : ' sin'));
@@ -345,7 +458,10 @@
       caja.appendChild(el('div', 'tipo', clase === 'entrada' ? 'Entrada registrada' : 'Salida registrada'));
       caja.appendChild(el('div', 'nombre', titulo));
       caja.appendChild(el('div', 'detalle', detalle));
+      var frase = fraseTemporada(clase, titulo);
+      if (frase) caja.appendChild(el('div', 'frase', frase));
       if (sello) caja.appendChild(el('div', 'nota', sello));
+      festejo(caja);
     } else {
       caja.appendChild(el('div', 'tipo', titulo));
       if (detalle) caja.appendChild(el('div', 'nombre', detalle));
@@ -658,6 +774,13 @@
     });
   });
   $('btnCambiarClave').addEventListener('click', function () { cerrarAjustes(); mostrarConfig(true, true); });
+  $('btnAdornos').addEventListener('click', function () {
+    S.sinAdornos = !S.sinAdornos;
+    guardar();
+    pintar();
+    $('ajEstado').className = 'estado-aj ok';
+    $('ajEstado').textContent = S.sinAdornos ? 'Adornos quitados en este aparato.' : 'Adornos de temporada puestos.';
+  });
   $('btnAjustes').addEventListener('click', function () {
     if (!S.clave) return mostrarConfig(true);
     pedirPin('Escribe el PIN para ver la lista del personal y los ajustes. ' + TEXTO_OLVIDO, abrirAjustes);

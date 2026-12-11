@@ -146,13 +146,33 @@
     .centro{ grid-column:1; grid-row:3; justify-content:center; }
     .listas{ grid-column:2; grid-row:3; align-self:start; max-height:calc(100dvh - 130px); overflow:auto; }
   }
-  @media (prefers-reduced-motion: reduce){ .resultado{ animation:none; } }
+  /* Temporada (Navidad, Halloween…): la decide el panel. Todo va DETRÁS o en las orillas: nunca encima del texto */
+  #tempCanvas{ position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+  .pantalla{ position:relative; z-index:1; }
+  .luces{ position:fixed; top:0; left:0; right:0; height:34px; z-index:2; pointer-events:none; }
+  .luces svg{ display:block; width:100%; height:34px; overflow:visible; }
+  .luces .foco{ animation:foco 2.4s ease-in-out infinite; }
+  .luces .foco.b{ animation-delay:-1.2s; }
+  @keyframes foco{ 0%, 100%{ opacity:1; } 50%{ opacity:0.4; } }
+  body.con-luces .pantalla{ padding-top:calc(34px + env(safe-area-inset-top)); }
+  .logo{ position:relative; flex:none; display:inline-block; }
+  .temp-ico{ position:absolute; right:-8px; bottom:-6px; font-size:20px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.45)); transform-origin:50% 100%; animation:mece 3.2s ease-in-out infinite; }
+  @keyframes mece{ 0%, 100%{ transform:rotate(-8deg); } 50%{ transform:rotate(8deg); } }
+  .temp-etq{ display:inline-block; margin-top:10px; padding:5px 14px; border-radius:999px; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.25); font-size:clamp(14px, 2.8vw, 18px); font-weight:700; }
+  .resultado > *{ position:relative; z-index:1; }
+  .resultado .frase{ font:700 clamp(20px, 4.2vw, 34px)/1.3 'Fira Sans', Arial, sans-serif; max-width:900px; margin-top:4px; }
+  .resultado .festejo{ position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .festejo span{ position:absolute; top:-12%; font-size:clamp(26px, 5vw, 44px); animation:cae 2.8s ease-in both; }
+  @keyframes cae{ from{ transform:translateY(0) rotate(0deg); opacity:1; } 85%{ opacity:1; } to{ transform:translateY(120vh) rotate(200deg); opacity:0; } }
+  @media (prefers-reduced-motion: reduce){ .resultado{ animation:none; } .luces .foco, .temp-ico{ animation:none; } .festejo{ display:none; } }
 </style>
 </head>
 <body>
+<canvas id="tempCanvas" aria-hidden="true" hidden></canvas>
+<div class="luces" id="tempLuces" aria-hidden="true" hidden></div>
 <main class="pantalla" id="pantalla">
   <header class="cab">
-    <img src="logo.jpg" alt="">
+    <span class="logo"><img src="logo.jpg" alt=""><span class="temp-ico" id="tempIco" aria-hidden="true" hidden></span></span>
     <div class="marca"><b>JOMA Comedores</b><small id="aparato">Registro de asistencia</small></div>
     <button type="button" class="pill" id="pill" title="Toca para enviar lo pendiente y actualizar la lista"><span class="punto"></span><span id="pillTexto">…</span></button>
     <button type="button" class="engrane" id="btnAjustes" aria-label="Ajustes del aparato (pide PIN)" title="Ajustes del aparato (pide PIN)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -161,7 +181,7 @@
   <div class="aviso" id="aviso" role="status" hidden></div>
 
   <section class="centro">
-    <div class="reloj"><div class="hora" id="hora" aria-label="Hora actual">--:--</div><div class="fecha" id="fecha"></div></div>
+    <div class="reloj"><div class="hora" id="hora" aria-label="Hora actual">--:--</div><div class="fecha" id="fecha"></div><div class="temp-etq" id="tempEtq" hidden></div></div>
     <form class="tarjeta" id="formMarcar" autocomplete="off">
       <label class="etq" for="numero">Tu número de empleado</label>
       <input type="text" id="numero" inputmode="numeric" pattern="[0-9]*" maxlength="8" enterkeyhint="done" autocomplete="off" aria-describedby="ayudaMarcar">
@@ -217,11 +237,12 @@
     <input type="search" id="buscarPersona" autocomplete="off" spellcheck="false">
     <div id="listaPersonal"></div>
     <div class="acciones-aj">
+      <button type="button" class="btn btn-gris" id="btnAdornos" hidden>Quitar adornos de temporada</button>
       <button type="button" class="btn btn-gris" id="btnCambiarClave">Cambiar clave del aparato</button>
     </div>
   </div>
 </div>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
