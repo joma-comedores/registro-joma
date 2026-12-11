@@ -18,7 +18,7 @@
   var LOTE = 40;                   // marcas por envío (el servidor acepta hasta 40)
   var ESPERA_RED_MS = 20000;
   var LISTA_VIEJA_MS = 6 * 3600000;
-  var VERSION_APP = 'v8';
+  var VERSION_APP = 'v9';
   var DESVIO_AVISO_MIN = 3;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -662,7 +662,7 @@
      aquí se escribe, se manda (accion=pin) y el servidor dice si es correcto. En el aparato no se guarda nada del PIN.
      Por eso los ajustes piden internet (marcar no). El servidor cuenta los intentos: 5 equivocados = 10 minutos de espera. */
   var AJUSTES_INACTIVO_MS = 3 * 60000;
-  var TEXTO_OLVIDO = 'Si nadie lo recuerda, cámbialo en el panel (Personal ▸ Registro sin conexión ▸ Cambiar PIN).';
+  var TEXTO_OLVIDO = 'Si nadie lo recuerda, cámbialo en el panel (Personal ▸ Registro sin conexión ▸ Editar).';
   var pinListo = null;
   function pedirPin(texto, alListo) {
     pinListo = alListo;
@@ -686,7 +686,7 @@
       if (r && r.noAutorizado) { noAutorizado = true; pintar(); error.textContent = 'Este aparato ya no tiene permiso. Pide una clave nueva en el panel.'; return; }
       if (!r || !r.ok) { error.textContent = (r && r.error) || 'No se pudo revisar el PIN. Intenta de nuevo.'; return; }
       if (r.valido) { cerrarPin(); if (listo) listo(); return; }
-      if (r.sinPin) error.textContent = 'Este aparato aún no tiene PIN. Ponlo en el panel (Personal ▸ Registro sin conexión ▸ Poner PIN).';
+      if (r.sinPin) error.textContent = 'Este aparato aún no tiene PIN. Ponlo en el panel (Personal ▸ Registro sin conexión ▸ Editar).';
       else if (r.bloqueadoMin) error.textContent = 'Demasiados intentos. Espera ' + r.bloqueadoMin + ' min.';
       else error.textContent = 'PIN equivocado.' + (r.quedan ? ' Te quedan ' + r.quedan + (r.quedan === 1 ? ' intento.' : ' intentos.') : '');
       $('pin').focus();

@@ -20,7 +20,7 @@ En el panel el turno extra queda marcado «Extra» y por revisar (no cuenta reta
 3. «Agregar a la pantalla de inicio / Instalar app». Listo: puede apagarse el wifi.
 
 ## Ajustes con PIN (engrane arriba a la derecha)
-- El PIN del encargado lo pone el administrador en el panel (Personal ▸ Registro sin conexión: al agregar el aparato, o «Cambiar PIN»).
+- El PIN del encargado lo pone el administrador en el panel (Personal ▸ Registro sin conexión: al agregar el aparato, o con «Editar»).
 - El PIN **solo lo conoce el servidor**: la tablet lo manda (`accion: 'pin'`) y el servidor dice si es correcto. En la tablet no se guarda nada del PIN. Por eso **los ajustes piden internet**; marcar no.
 - Con el PIN: ver la lista del personal con sus números (buscar por número o nombre, y qué hizo hoy cada quien), **Actualizar la lista** y **Cambiar clave del aparato**. Se cierra solo a los 3 minutos sin tocarlo.
 - Abrir un enlace con otra clave también pide el PIN (si la clave vieja ya fue quitada en el panel, se acepta sola).
