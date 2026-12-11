@@ -24,7 +24,8 @@
 
   // ---------- Lo guardado en el aparato ----------
   function vacio() {
-    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0 };
+    return { clave: '', lista: null, listaMs: 0, listaFecha: '', desvio: null, cola: [], marcas: [], rechazadas: [], ultimaSync: 0,
+      pin: null, pinFallos: 0, pinBloqueoHasta: 0 };   // pin = { sal, h }: solo la huella SHA-256, nunca el PIN
   }
   function leer() {
     try {
@@ -164,17 +165,20 @@
     });
   }
 
+  var promesaSync = null;
   function sincronizar(forzar) {
-    if (sincronizando || !S.clave) return Promise.resolve();
+    if (sincronizando) return promesaSync || Promise.resolve();
+    if (!S.clave) return Promise.resolve();
     sincronizando = true;
     pintar();
-    return enviarPendientes().then(function (bien) {
+    promesaSync = enviarPendientes().then(function (bien) {
       if (!bien) return;
       var vieja = !S.lista || Date.now() - S.listaMs > 5 * 60000 || S.listaFecha !== hoyISO();
       if (forzar || vieja || S.cola.length === 0) return cargarLista();
     }).then(function () { enLinea = true; })
       .catch(function () { enLinea = false; notaSinConexion(); })
-      .then(function () { sincronizando = false; pintar(); });
+      .then(function () { sincronizando = false; pintar(); despuesDeSincronizar(); });
+    return promesaSync;
   }
 
   // ---------- Marcar ----------
@@ -305,6 +309,7 @@
     var recientes = S.marcas.filter(function (m) { return m.env !== 'r'; }).slice(-8).reverse();
     if (!recientes.length) lr.appendChild(el('div', 'vacio', 'Todavía no hay marcas en este aparato hoy.'));
     recientes.forEach(function (m) { lr.appendChild(filaMarca(m, m.env === 'e' ? 'Enviada' : 'Por enviar', m.env === 'e' ? 'ok' : 'pen', '')); });
+    pintarAjustes();
   }
 
   // ---------- Resultado a pantalla completa ----------
@@ -424,7 +429,7 @@
       marcar(c.numero, c.extra);
     }
     document.addEventListener('keydown', function (ev) {
-      if (!S.clave || !$('config').hidden) return;
+      if (!S.clave || overlayAbierto()) return;
       var t = performance.now();
       var esEnter = ev.key === 'Enter' || ev.code === 'Enter' || ev.code === 'NumpadEnter';
       var tragar = false, inicio = false, listo = null;
@@ -460,7 +465,8 @@
   })();
 
   // ---------- Foco para el lector y el teclado ----------
-  function devolverFoco() { try { if (!matchMedia('(pointer: coarse)').matches) $('numero').focus({ preventScroll: true }); } catch (e) { /* sin foco */ } }
+  function overlayAbierto() { return !$('config').hidden || !$('pinPantalla').hidden || !$('ajustes').hidden; }
+  function devolverFoco() { if (overlayAbierto()) return; try { if (!matchMedia('(pointer: coarse)').matches) $('numero').focus({ preventScroll: true }); } catch (e) { /* sin foco */ } }
 
   // ---------- Reloj en pantalla ----------
   function pintarReloj() {
@@ -483,9 +489,11 @@
     if (m) return m[1];
     return /^[A-Za-z0-9]{20,}$/.test(t) ? t : '';
   }
-  function mostrarConfig(mostrar) {
+  // cancelable: solo cuando se entra desde Ajustes (ya con PIN); la primera vez no hay nada a qué volver
+  function mostrarConfig(mostrar, cancelable) {
     $('config').hidden = !mostrar;
-    if (mostrar) setTimeout(function () { $('clave').focus(); }, 50);
+    $('btnConfigCancelar').hidden = !cancelable;
+    if (mostrar) { $('errorConfig').textContent = ''; setTimeout(function () { $('clave').focus(); }, 50); }
   }
   function conectar(clave) {
     var anterior = S.clave;
@@ -495,10 +503,12 @@
     return cargarLista().then(function (bien) {
       $('btnConfig').disabled = false;
       if (!bien) { S.clave = anterior; noAutorizado = false; $('errorConfig').textContent = 'Esa clave no es válida o ya fue quitada. Pide una nueva en el panel.'; return; }
+      $('clave').value = '';
       guardar();
       mostrarConfig(false);
       enLinea = true;
       pintar();
+      despuesDeSincronizar();
       devolverFoco();
     }).catch(function () {
       S.clave = anterior;
@@ -511,6 +521,173 @@
     var clave = claveDeTexto($('clave').value);
     if (!clave) { $('errorConfig').textContent = 'Pega el enlace completo que da el panel, o la clave.'; return; }
     conectar(clave);
+  });
+
+  $('btnConfigCancelar').addEventListener('click', function () { $('clave').value = ''; mostrarConfig(false); devolverFoco(); });
+
+  // ---------- PIN del encargado ----------
+  /* Protege los ajustes: ver la lista del personal, actualizarla y cambiar la clave del aparato.
+     Se crea al conectar el aparato. Se guarda solo su huella (SHA-256 con sal). Si nadie lo recuerda:
+     en el panel se quita el aparato y se agrega otro; al abrir el enlace nuevo aquí, la clave vieja ya no vale
+     y se acepta la nueva sin PIN (y se pide crear otro). */
+  var PIN_INTENTOS = 5, PIN_BLOQUEO_MS = 5 * 60000, AJUSTES_INACTIVO_MS = 3 * 60000;
+  var TEXTO_OLVIDO = 'Si nadie recuerda el PIN: en el panel quita este aparato y agrega otro, y abre aquí su enlace nuevo.';
+  function hexDe(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+  function huellaPin(sal, pin) {
+    var texto = sal + ':' + pin;
+    if (window.crypto && crypto.subtle && window.TextEncoder) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)).then(hexDe);
+    var h = 5381;   // navegador muy viejo, sin crypto.subtle
+    for (var i = 0; i < 2000; i++) for (var j = 0; j < texto.length; j++) h = ((h * 33) ^ texto.charCodeAt(j)) >>> 0;
+    return Promise.resolve('d' + h.toString(16));
+  }
+  function salNueva() {
+    var a = new Uint8Array(12);
+    try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+    return hexDe(a.buffer);
+  }
+  var pinModo = '', pinListo = null;
+  // modo 'crear' (se escribe dos veces) o 'entrar'. alListo corre cuando el PIN queda bien.
+  function pedirPin(modo, texto, alListo, cancelable) {
+    var crear = modo === 'crear';
+    pinModo = modo; pinListo = alListo;
+    $('pinTitulo').textContent = crear ? 'Crea el PIN del encargado' : 'PIN del encargado';
+    $('pinTexto').textContent = texto;
+    $('pin').value = ''; $('pin2').value = '';
+    $('pin2').hidden = !crear; $('pin2Etq').hidden = !crear;
+    $('btnPin').textContent = crear ? 'Guardar PIN' : 'Entrar';
+    $('btnPinCancelar').hidden = !cancelable;
+    $('errorPin').textContent = '';
+    $('pinPantalla').hidden = false;
+    setTimeout(function () { $('pin').focus(); }, 50);
+  }
+  function cerrarPin() { $('pinPantalla').hidden = true; pinModo = ''; pinListo = null; devolverFoco(); }
+  $('formPin').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pin = $('pin').value, listo = pinListo;
+    if (pinModo === 'crear') {
+      if (!/^\d{4,6}$/.test(pin)) { $('errorPin').textContent = 'El PIN lleva de 4 a 6 números.'; return; }
+      if (pin !== $('pin2').value) { $('errorPin').textContent = 'Los dos PIN no son iguales. Escríbelo otra vez.'; $('pin2').value = ''; $('pin2').focus(); return; }
+      var sal = salNueva();
+      huellaPin(sal, pin).then(function (h) {
+        S.pin = { sal: sal, h: h }; S.pinFallos = 0; S.pinBloqueoHasta = 0;
+        guardar(); cerrarPin();
+        if (listo) listo();
+      });
+      return;
+    }
+    var falta = (S.pinBloqueoHasta || 0) - Date.now();
+    if (falta > 0) { $('errorPin').textContent = 'Demasiados intentos. Espera ' + Math.ceil(falta / 60000) + ' min.'; return; }
+    if (!S.pin) { cerrarPin(); if (listo) listo(); return; }
+    huellaPin(S.pin.sal, pin).then(function (h) {
+      if (h === S.pin.h) { S.pinFallos = 0; guardar(); cerrarPin(); if (listo) listo(); return; }
+      S.pinFallos = (S.pinFallos || 0) + 1;
+      if (S.pinFallos >= PIN_INTENTOS) {
+        S.pinFallos = 0; S.pinBloqueoHasta = Date.now() + PIN_BLOQUEO_MS;
+        $('errorPin').textContent = 'PIN equivocado ' + PIN_INTENTOS + ' veces. Espera 5 minutos.';
+      } else $('errorPin').textContent = 'PIN equivocado. Te quedan ' + (PIN_INTENTOS - S.pinFallos) + ' intentos.';
+      guardar();
+      $('pin').value = ''; $('pin').focus();
+    });
+  });
+  $('btnPinCancelar').addEventListener('click', cerrarPin);
+  ['pin', 'pin2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); }); });
+
+  // Tras cada sincronización: pedir el PIN si aún no hay, y atender un enlace nuevo que llegó mientras había PIN
+  var claveEnEspera = '';
+  function despuesDeSincronizar() {
+    if (claveEnEspera && noAutorizado) {
+      // La clave de este aparato ya fue quitada en el panel: se acepta la nueva sin PIN (así se recupera un PIN olvidado)
+      var nueva = claveEnEspera;
+      claveEnEspera = '';
+      S.pin = null; S.pinFallos = 0; S.pinBloqueoHasta = 0;
+      if (!$('pinPantalla').hidden) cerrarPin();
+      S.clave = nueva; S.lista = null; S.listaMs = 0; noAutorizado = false;
+      guardar();
+      sincronizar(true);
+      return;
+    }
+    if (S.clave && S.lista && !S.pin && !noAutorizado && !overlayAbierto()) {
+      var n = (S.lista.personas || []).length;
+      pedirPin('crear', 'El aparato quedó conectado y bajó la lista del personal (' + n + (n === 1 ? ' persona' : ' personas') + '). Ahora crea el PIN del encargado: se pedirá para ver la lista, actualizarla o cambiar la clave.', null, false);
+    }
+  }
+
+  // ---------- Ajustes (con PIN) ----------
+  var temporizadorAjustes = null;
+  function vigilarAjustes() { clearTimeout(temporizadorAjustes); temporizadorAjustes = setTimeout(cerrarAjustes, AJUSTES_INACTIVO_MS); }
+  function abrirAjustes() {
+    $('buscarPersona').value = '';
+    $('ajEstado').textContent = ''; $('ajEstado').className = 'estado-aj';
+    $('ajustes').hidden = false;
+    pintarAjustes();
+    vigilarAjustes();
+    setTimeout(function () { $('btnCerrarAjustes').focus(); }, 50);
+  }
+  function cerrarAjustes() { clearTimeout(temporizadorAjustes); $('ajustes').hidden = true; $('listaPersonal').textContent = ''; devolverFoco(); }
+  ['pointerdown', 'keydown', 'input', 'scroll'].forEach(function (ev) { $('ajustes').addEventListener(ev, vigilarAjustes, { passive: true, capture: true }); });
+  function sinAcentos(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
+  function textoHoy(p) {
+    var e = estadoDe(p);
+    if (e.ayer && !e.entrada) return 'Le falta la salida de ayer';
+    if (!e.entrada) return p.descansa ? 'Descansa hoy' : 'Sin marcar hoy';
+    if (p.turnoQuebrado && e.entrada2) return e.salida2 ? 'Completó sus dos turnos' : 'En su segundo turno';
+    return e.salida ? 'Entrada y salida' : 'Ya entró';
+  }
+  function pintarAjustes() {
+    if ($('ajustes').hidden) return;
+    var personas = ((S.lista && S.lista.personas) || []).slice();
+    $('ajAparato').textContent = S.lista && S.lista.aparato ? S.lista.aparato + (S.lista.lugar ? ' · ' + S.lista.lugar : '') : '—';
+    $('ajCuantos').textContent = personas.length + (personas.length === 1 ? ' persona' : ' personas');
+    $('ajCuando').textContent = S.listaMs ? (S.listaFecha === hoyISO() ? 'Hoy, ' : S.listaFecha + ', ') + horaTexto(S.listaMs) : 'Nunca';
+    var escrito = $('buscarPersona').value.trim(), q = sinAcentos(escrito), qn = /^\d+$/.test(escrito) ? sinCeros(escrito) : '';
+    personas.sort(function (a, b) { return (parseInt(sinCeros(a.numero), 10) || 0) - (parseInt(sinCeros(b.numero), 10) || 0); });
+    var vistas = personas.filter(function (p) {
+      if (!q) return true;
+      if (/^\d+$/.test(escrito)) return sinCeros(p.numero).indexOf(qn) === 0 || (!qn && /^0+$/.test(escrito));
+      return sinAcentos(p.nombre).indexOf(q) !== -1;
+    });
+    var caja = $('listaPersonal');
+    caja.textContent = '';
+    if (!personas.length) caja.appendChild(el('div', 'estado-aj', 'Todavía no hay lista. Conecta el aparato a internet y toca «Actualizar la lista».'));
+    else if (!vistas.length) caja.appendChild(el('div', 'estado-aj', 'Nadie coincide con «' + escrito + '».'));
+    vistas.forEach(function (p) {
+      var f = el('div', 'per');
+      f.appendChild(el('span', 'num', String(p.numero)));
+      var n = el('div', 'nom', bonito(p.nombre));
+      n.appendChild(el('small', '', textoHoy(p)));
+      f.appendChild(n);
+      caja.appendChild(f);
+    });
+  }
+  $('buscarPersona').addEventListener('input', pintarAjustes);
+  $('btnCerrarAjustes').addEventListener('click', cerrarAjustes);
+  $('btnActualizar').addEventListener('click', function () {
+    var boton = this, estado = $('ajEstado');
+    boton.disabled = true;
+    estado.className = 'estado-aj'; estado.textContent = 'Bajando la lista del personal…';
+    sincronizar(true).then(function () {
+      boton.disabled = false;
+      if (noAutorizado) { estado.className = 'estado-aj mal'; estado.textContent = 'Este aparato ya no tiene permiso. Pide una clave nueva en el panel.'; }
+      else if (!enLinea) { estado.className = 'estado-aj mal'; estado.textContent = 'No hay internet. Se queda la lista que ya tenía.'; }
+      else { var n = ((S.lista && S.lista.personas) || []).length; estado.className = 'estado-aj ok'; estado.textContent = 'Lista al día: ' + n + (n === 1 ? ' persona.' : ' personas.'); }
+      pintarAjustes();
+    });
+  });
+  $('btnCambiarPin').addEventListener('click', function () {
+    pedirPin('crear', 'Escribe el PIN nuevo. El anterior deja de servir.', function () {
+      $('ajEstado').className = 'estado-aj ok'; $('ajEstado').textContent = 'PIN cambiado.';
+    }, true);
+  });
+  $('btnCambiarClave').addEventListener('click', function () { cerrarAjustes(); mostrarConfig(true, true); });
+  $('btnAjustes').addEventListener('click', function () {
+    if (!S.clave) return mostrarConfig(true);
+    if (!S.pin) return pedirPin('crear', 'Este aparato todavía no tiene PIN. Crea uno: se pedirá para ver la lista del personal o cambiar algo.', abrirAjustes, true);
+    pedirPin('entrar', 'Escribe el PIN para ver la lista del personal y los ajustes. ' + TEXTO_OLVIDO, abrirAjustes, true);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    if (!$('pinPantalla').hidden && !$('btnPinCancelar').hidden) cerrarPin();
+    else if (!$('ajustes').hidden) cerrarAjustes();
   });
 
   // ---------- Eventos ----------
@@ -532,8 +709,12 @@
   if (enlace) {
     // El enlace del panel trae la clave en #k=...: se guarda y se quita de la dirección
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* se queda en la dirección */ }
-    S.clave = enlace; S.lista = null; S.listaMs = 0; S.cola = S.cola || [];
-    guardar();
+    if (S.clave && S.pin && enlace !== S.clave) {
+      claveEnEspera = enlace;   // con PIN puesto, cambiar la clave pide el PIN (o se acepta sola si la vieja ya fue quitada)
+    } else if (enlace !== S.clave) {
+      S.clave = enlace; S.lista = null; S.listaMs = 0; S.cola = S.cola || [];
+      guardar();
+    }
   }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* sin service worker no hay modo sin conexión, pero la app abre */ });
@@ -552,6 +733,16 @@
   else {
     sincronizar(true);
     devolverFoco();
+    if (claveEnEspera) {
+      pedirPin('entrar', 'Se abrió un enlace con otra clave para este aparato. Escribe el PIN para cambiarla. ' + TEXTO_OLVIDO, function () {
+        var nueva = claveEnEspera;
+        claveEnEspera = '';
+        if (!nueva) return;
+        mostrarConfig(true, true);
+        $('clave').value = nueva;
+        conectar(nueva);
+      }, true);
+    }
   }
   // Cada 30 s: si hay algo por enviar o la lista está vieja, se intenta (con internet va solo; sin internet falla en silencio)
   setInterval(function () {

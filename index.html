@@ -109,6 +109,35 @@
   .config input[type=text]{ font-size:15px; letter-spacing:0; min-height:52px; }
   .error{ color:var(--rojo); font-weight:700; font-size:14px; min-height:20px; }
 
+  /* Ajustes con PIN: solo el encargado ve la lista del personal y puede cambiar la clave */
+  .engrane{ width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,255,255,0.35); background:rgba(255,255,255,0.08); color:#fff;
+    display:inline-grid; place-items:center; cursor:pointer; flex:none; padding:0; }
+  .engrane svg{ width:20px; height:20px; }
+  .engrane:focus-visible, .btn-gris:focus-visible{ outline:3px solid #fff; outline-offset:3px; }
+  .tarjeta input[type=password]{ width:100%; min-height:68px; border:2px solid var(--linea); border-radius:14px; padding:0 16px; font:600 34px 'Fira Code', Consolas, monospace; letter-spacing:0.4em; text-align:center; color:var(--tinta); background:#faf8f8; }
+  .tarjeta input[type=password]:focus, .tarjeta input[type=search]:focus{ border-color:var(--vino); outline:none; }
+  .btn-gris{ background:#f1eeef; color:var(--tinta); min-height:48px; font-size:16px; font-weight:700; }
+  .btn-gris:disabled{ opacity:0.5; cursor:default; }
+  .linkosc{ background:none; border:0; color:var(--vino); text-decoration:underline; font:700 15px 'Fira Sans', Arial, sans-serif; cursor:pointer; padding:8px; min-height:40px; }
+  #pinPantalla{ z-index:40; }
+  .ajustes .tarjeta{ max-width:720px; max-height:calc(100dvh - 40px); overflow:auto; }
+  .ajustes .cabaj{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .resumen{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+  .resumen div{ background:#faf8f8; border:1px solid var(--linea); border-radius:12px; padding:10px 12px; }
+  .resumen small{ display:block; font-size:12px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--gris); }
+  .resumen b{ display:block; font-size:18px; margin-top:2px; overflow-wrap:anywhere; }
+  .estado-aj{ font-size:14px; font-weight:700; color:var(--gris); min-height:20px; }
+  .estado-aj.mal{ color:var(--rojo); }
+  .estado-aj.ok{ color:var(--verde); }
+  .tarjeta input[type=search]{ width:100%; min-height:48px; border:2px solid var(--linea); border-radius:12px; padding:0 14px; font:600 16px 'Fira Sans', Arial, sans-serif; color:var(--tinta); background:#faf8f8; }
+  .per{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--linea); }
+  .per:first-child{ border-top:0; }
+  .per .num{ font:600 18px 'Fira Code', Consolas, monospace; color:var(--vino); min-width:72px; }
+  .per .nom{ flex:1; min-width:0; font-weight:700; }
+  .per .nom small{ display:block; font-weight:400; font-size:13px; color:var(--gris); }
+  .acciones-aj{ display:flex; flex-wrap:wrap; gap:10px; }
+  .acciones-aj .btn{ flex:1 1 200px; }
+
   @media (min-width:900px) and (min-height:520px){
     .pantalla{ display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(320px, 0.85fr); grid-template-rows:auto auto 1fr; column-gap:22px; align-content:start; }
     .cab, #aviso{ grid-column:1 / -1; }
@@ -124,6 +153,7 @@
     <img src="logo.jpg" alt="">
     <div class="marca"><b>JOMA Comedores</b><small id="aparato">Registro de asistencia</small></div>
     <button type="button" class="pill" id="pill" title="Toca para enviar lo pendiente y actualizar la lista"><span class="punto"></span><span id="pillTexto">…</span></button>
+    <button type="button" class="engrane" id="btnAjustes" aria-label="Ajustes del aparato (pide PIN)" title="Ajustes del aparato (pide PIN)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </header>
 
   <div class="aviso" id="aviso" role="status" hidden></div>
@@ -155,9 +185,44 @@
     <input type="text" id="clave" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="error" id="errorConfig" role="alert"></div>
     <button type="submit" class="btn btn-vino" id="btnConfig">Conectar</button>
+    <button type="button" class="linkosc" id="btnConfigCancelar" hidden>Cancelar</button>
   </form>
 </div>
 
-<script src="app.js?v=2"></script>
+<div class="config" id="pinPantalla" hidden>
+  <form class="tarjeta" id="formPin" autocomplete="off">
+    <h1 id="pinTitulo">PIN del encargado</h1>
+    <p id="pinTexto"></p>
+    <label class="etq" for="pin" id="pinEtq">PIN (4 a 6 números)</label>
+    <input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+    <label class="etq" for="pin2" id="pin2Etq" hidden>Escríbelo otra vez</label>
+    <input type="password" id="pin2" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" hidden>
+    <div class="error" id="errorPin" role="alert"></div>
+    <button type="submit" class="btn btn-vino" id="btnPin">Entrar</button>
+    <button type="button" class="linkosc" id="btnPinCancelar">Cancelar</button>
+  </form>
+</div>
+
+<div class="config ajustes" id="ajustes" hidden>
+  <div class="tarjeta" role="dialog" aria-modal="true" aria-labelledby="ajTitulo">
+    <div class="cabaj"><h1 id="ajTitulo">Ajustes del aparato</h1><button type="button" class="linkosc" id="btnCerrarAjustes">Cerrar</button></div>
+    <div class="resumen">
+      <div><small>Aparato</small><b id="ajAparato">—</b></div>
+      <div><small>Personal cargado</small><b id="ajCuantos">0</b></div>
+      <div><small>Lista actualizada</small><b id="ajCuando">Nunca</b></div>
+    </div>
+    <button type="button" class="btn btn-vino" id="btnActualizar">Actualizar la lista</button>
+    <div class="estado-aj" id="ajEstado" role="status"></div>
+    <label class="etq" for="buscarPersona">Buscar por número o nombre</label>
+    <input type="search" id="buscarPersona" autocomplete="off" spellcheck="false">
+    <div id="listaPersonal"></div>
+    <div class="acciones-aj">
+      <button type="button" class="btn btn-gris" id="btnCambiarPin">Cambiar PIN</button>
+      <button type="button" class="btn btn-gris" id="btnCambiarClave">Cambiar clave del aparato</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=3"></script>
 </body>
 </html>

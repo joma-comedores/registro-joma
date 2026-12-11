@@ -16,14 +16,21 @@ En el panel el turno extra queda marcado «Extra» y por revisar (no cuenta reta
 
 ## Poner un aparato
 1. Panel ▸ Personal ▸ **Registro sin conexión** ▸ nombre del aparato (y su lugar) ▸ **Agregar aparato**. Da un enlace que se ve UNA sola vez.
-2. Abrir ese enlace en la tablet **con internet**, y «Agregar a la pantalla de inicio / Instalar app».
-3. Listo: puede apagarse el wifi.
+2. Abrir ese enlace en la tablet **con internet**. Baja sola la lista del personal (de EMPLEADOS) y pide **crear el PIN del encargado** (4 a 6 números, dos veces; no se puede saltar).
+3. «Agregar a la pantalla de inicio / Instalar app». Listo: puede apagarse el wifi.
+
+## Ajustes con PIN (engrane arriba a la derecha)
+- Con el PIN: ver la lista del personal con sus números (buscar por número o nombre, y qué hizo hoy cada quien), **Actualizar la lista**, **Cambiar PIN** y **Cambiar clave del aparato**. Se cierra solo a los 3 minutos sin tocarlo.
+- Abrir un enlace con otra clave también pide el PIN. 5 PIN equivocados = 5 minutos de espera.
+- Mientras los ajustes están abiertos, el lector de gafetes no marca.
+- En el aparato solo se guarda la huella del PIN (SHA-256 con sal), no el PIN.
+- **PIN olvidado:** en el panel quitar el aparato y agregar otro; al abrir su enlace nuevo en la tablet, como la clave vieja ya no vale, se acepta sin PIN y pide crear uno nuevo.
 
 ## Archivos
 `index.html`, `app.js`, `sw.js` (guarda la app para abrir sin internet), `manifest.webmanifest`, iconos y `logo.jpg`. `probar-local.js` es el servidor falso para probar en la computadora y **no se sube**.
 
 ## Cambiar la app
-Editar, subir `VERSION` en `sw.js` y el `?v=` de `app.js` en `index.html`, commit y `git push` (igual que gafete-app). Dirección esperada: `https://perezmiranda2208-svg.github.io/registro-joma/` (`URL_APP_REGISTRO_SC_` en `SinConexion.js`; la propiedad `SIN_CONEXION_APP_URL` la reemplaza).
+Editar, subir `VERSION` en `sw.js` y el `?v=` de `app.js` en `index.html`, commit y `git push` (igual que gafete-app). Dirección esperada: `https://joma-comedores.github.io/registro-joma/` (`URL_APP_REGISTRO_SC_` en `SinConexion.js`; la propiedad `SIN_CONEXION_APP_URL` la reemplaza).
 
 ## Probar en la computadora
 ```
