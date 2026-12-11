@@ -18,7 +18,7 @@
   var LOTE = 40;                   // marcas por envío (el servidor acepta hasta 40)
   var ESPERA_RED_MS = 20000;
   var LISTA_VIEJA_MS = 6 * 3600000;
-  var VERSION_APP = 'v6';
+  var VERSION_APP = 'v7';
   var DESVIO_AVISO_MIN = 3;
 
   var $ = function (id) { return document.getElementById(id); };

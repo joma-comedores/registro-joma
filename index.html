@@ -92,7 +92,7 @@
   .resultado.completo{ background:linear-gradient(180deg, #8a6a12, #5a4408); }
   .resultado .tipo{ font:800 clamp(30px, 8vw, 64px)/1.05 'Fira Sans', Arial, sans-serif; letter-spacing:0.06em; text-transform:uppercase; }
   .resultado .nombre{ font:800 clamp(26px, 6.4vw, 52px)/1.15 'Fira Sans', Arial, sans-serif; text-transform:uppercase; overflow-wrap:anywhere; }
-  .resultado .detalle{ font-size:clamp(18px, 3.6vw, 28px); opacity:0.95; max-width:900px; line-height:1.35; }
+  .resultado .detalle{ font-size:clamp(18px, 3.6vw, 28px); max-width:900px; line-height:1.35; }
   .resultado.pregunta{ background:linear-gradient(180deg, #2c4a85, var(--azul)); cursor:default; }
   .resultado .botones{ display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin-top:14px; }
   .resultado .botones .btn{ min-width:200px; min-height:68px; font-size:24px; }
@@ -101,7 +101,7 @@
   .resultado.entrada .detalle, .resultado.salida .detalle{ font:600 clamp(30px, 7vw, 56px)/1.1 'Fira Code', Consolas, monospace; }
   .resultado .nota{ margin-top:6px; padding:6px 16px; border-radius:999px; background:rgba(0,0,0,0.25); font-size:clamp(14px, 2.6vw, 20px); font-weight:700; }
   .resultado svg{ width:clamp(64px, 14vw, 120px); height:auto; }
-  @keyframes entra{ from{ opacity:0; transform:scale(0.98); } to{ opacity:1; transform:none; } }
+  @keyframes entra{ from{ transform:scale(0.98); } to{ transform:none; } }   /* sin desvanecer: en tablets lentas se veía deslavado */
 
   /* Primera vez: pegar el enlace de configuración */
   .config{ position:fixed; inset:0; z-index:30; background:var(--fondo); display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -109,7 +109,7 @@
   .config h1{ margin:0; font-size:22px; }
   .config p{ margin:0; color:var(--gris); font-size:15px; line-height:1.45; }
   .config input[type=text]{ font-size:15px; letter-spacing:0; min-height:52px; }
-  .error{ color:var(--rojo); font-weight:700; font-size:14px; min-height:20px; }
+  .tarjeta .error{ color:var(--rojo); font-weight:700; font-size:14px; min-height:20px; }   /* solo en los formularios: la pantalla roja de resultado también lleva la clase «error» y debe ir en blanco */
 
   /* Ajustes con PIN: solo el encargado ve la lista del personal y puede cambiar la clave */
   .engrane{ width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,255,255,0.35); background:rgba(255,255,255,0.08); color:#fff;
@@ -222,6 +222,6 @@
   </div>
 </div>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
